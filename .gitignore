@@ -14,3 +14,4 @@ dist/
 *.pub
 demo/data/generated/
 
+*.sqlite3
