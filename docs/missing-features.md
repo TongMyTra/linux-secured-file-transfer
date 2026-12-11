@@ -1,5 +1,29 @@
 # Các chức năng còn thiếu và trạng thái
 
+> **Cập nhật trạng thái:** bảng audit bên dưới là snapshot lịch sử trước khi
+> xây SecureTransfer app. Dùng bảng hiện hành sau đây để theo dõi phần còn thiếu;
+> test/build có bằng chứng được cập nhật trong [test-report.md](test-report.md).
+
+## Trạng thái hiện tại
+
+| Chức năng | Trạng thái | Còn cần làm |
+|---|---|---|
+| Live SSH connection/host-key verification | PARTIAL | Chạy với IP, account, key và `known_hosts` thật của Ubuntu VM. |
+| SSH terminal allow-list | PARTIAL | Xác minh từng lệnh trên đúng distro/privilege; không hỗ trợ arbitrary shell. |
+| Dashboard CPU/RAM/Disk/Uptime/SSH | PARTIAL | Đối chiếu kết quả API với Server và kiểm tra polling trên UTM. |
+| SCP upload/download | PARTIAL | Chạy kiểm thử OpenSSH `scp` hai chiều, progress, SHA-256 và overwrite rejection trên VM. |
+| SFTP listing/mutation/upload/download | PARTIAL | Xác minh account, chroot, permissions, symlink/traversal policy và hash trên VM. |
+| Admin/SFTP API roles | PARTIAL | Unit/API access tests có; cần xác nhận credential tách biệt và quyền Linux tối thiểu trong lab. |
+| Security Center (sshd/UFW/Fail2ban/chroot) | PARTIAL | Đọc live state; cần cài/configure trên Ubuntu và xác nhận `sshd -T -C` đúng account. |
+| Audit search/filter/CSV | PARTIAL | Unit test có; cần nghiệm thu hành vi/UI và quyền truy cập trên triển khai thật. |
+| Settings/reconnect/offline errors | PARTIAL | Frontend build/test và end-to-end qua host-key failure/recovery còn cần làm. |
+| SSH hardening, SFTP provisioning, UFW, Fail2ban scripts | PARTIAL | Có script backup/validation/rollback; chưa chạy trên VM; rollback UFW cần được kiểm tra ngoài băng. |
+| Local automated tests/frontend build | PARTIAL | Pytest 20 passed, 6 skipped; frontend build passed. Chưa phải CI/VM acceptance. |
+| SSH/SCP/SFTP integration suite | MISSING (evidence) | Test đã viết nhưng chưa chạy với Ubuntu Server được cấu hình và xác minh. |
+| GitHub Actions | PARTIAL | Workflow đã thêm; cần quan sát CI run thực tế trên GitHub sau push/PR. |
+| Cài đặt/chạy app | PARTIAL | Script đã có; cần kiểm tra trên máy triển khai sạch và làm theo `.env` thật. |
+| Documentation/demo | PARTIAL | README/architecture/installation/demo cập nhật; cần đồng bộ kết quả VM, test report và screenshot/log sạch secrets. |
+
 ## Quy ước trạng thái
 
 - **DONE** — Có triển khai hoàn chỉnh và bằng chứng kiểm thử trong phạm vi
@@ -10,9 +34,11 @@
 - **BROKEN** — Artifact có tồn tại nhưng rỗng, sai hoặc không dùng được theo
   mục đích.
 
-Hiện tại không có chức năng hệ thống nào được xếp `DONE`: chưa có source code
-hoặc test chạy được. Thông tin “SSH đã kết nối trước đó” do nhóm cung cấp là
-trạng thái môi trường, không phải kết quả test của repo.
+## Quy ước/trạng thái tại snapshot lịch sử
+
+Ở snapshot ban đầu, chưa có chức năng hệ thống nào được xếp `DONE`: chưa có
+source code hoặc test chạy được. Thông tin “SSH đã kết nối trước đó” do nhóm
+cung cấp là trạng thái môi trường, không phải kết quả test của repo.
 
 ## Linux, SSH, SCP và SFTP
 

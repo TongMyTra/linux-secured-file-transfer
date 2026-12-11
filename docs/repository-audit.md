@@ -1,27 +1,40 @@
-# Báo cáo kiểm toán repository
+# Báo cáo kiểm toán repository (snapshot lịch sử)
 
 **Ngày kiểm tra:** 2026-11-12
 **Repository:** `TongMyTra/linux-secured-file-transfer`
-**Phạm vi:** trạng thái Git và nội dung repository có trong working copy; không thay đổi hay kiểm thử VM.
+**Phạm vi snapshot:** trạng thái Git và nội dung repository trước khi thêm ứng dụng
+SecureTransfer; không thay đổi hay kiểm thử VM.
 
-> Đây là baseline audit trước khi thêm script OpenSSH installer và hardening.
-> Các file `scripts/server/install-ssh.sh`,
-> `scripts/security/configure-ssh-hardening.sh`,
-> `scripts/security/verify-ssh.sh` và `docs/ssh-hardening.md` đã được tạo sau
-> baseline này; chúng chưa được chạy trên VM thật.
+> Báo cáo dưới đây giữ lại kết quả baseline ban đầu để làm lịch sử, không mô tả
+> working tree hiện tại. Repository hiện đã có React/Vite, FastAPI, SQLite
+> audit, scripts hardening/provision/firewall, tests và CI. Trạng thái kiểm thử
+> mới nhất được ghi tại [test-report.md](test-report.md); các luồng tích hợp
+> vẫn cần chạy trên Ubuntu VM thật.
+
+## Trạng thái hiện tại (sau baseline)
+
+| Nhóm | Trạng thái hiện tại | Bằng chứng/giới hạn |
+|---|---|---|
+| Backend FastAPI | PARTIAL | SSH-backed APIs và role tokens đã có; mới xác minh bằng unit/API tests, chưa kết nối VM trong phiên làm việc này. |
+| React UI | PARTIAL | Dashboard, allow-listed terminal, SCP/SFTP, Security, Audit, Settings; Vite production build đã pass locally. |
+| SCP/SFTP | PARTIAL | OpenSSH SCP + Paramiko SFTP, progress/hash/path checks; 6 VM integration checks vẫn bị skip/chưa chạy với VM. |
+| Hardening/chroot/UFW/Fail2ban | PARTIAL | Scripts có backup/validation/rollback; phải chạy và kiểm tra trên Ubuntu/UTM, không được xem là đã áp dụng. |
+| CI/tests | PARTIAL | Local: 20 passed, 6 skipped; frontend build passed. Workflow được thêm nhưng GitHub run chưa quan sát. |
+
+## Baseline snapshot trước khi triển khai (lịch sử)
 
 ## Tóm tắt điều hành
 
-Repository hiện là một khung tài liệu ban đầu, chưa phải hệ thống truyền tệp
-hay quản trị dịch vụ Linux. Chỉ có một hướng dẫn cài OpenSSH ngắn; không có
+Tại thời điểm snapshot, repository là một khung tài liệu ban đầu, chưa phải
+hệ thống truyền tệp hay quản trị dịch vụ Linux. Chỉ có một hướng dẫn cài OpenSSH ngắn; không có
 script, mã nguồn, cấu hình triển khai hoặc test thực thi. `docs/architecture.md`
 đang rỗng. Hướng dẫn hiện tại giả định Ubuntu 24.04, systemd và một cấu hình
 NAT/port-forward cụ thể, nên chưa đủ để làm hướng dẫn tái lập trên môi trường
 UTM thực tế.
 
-Theo thông tin nhóm đã cung cấp trước đó, SSH client → server từng kết nối
-được. Audit này không kết nối VM để xác minh lại, và repository hiện không có
-test hay bằng chứng kiểm thử SCP/SFTP.
+Theo thông tin nhóm đã cung cấp tại thời điểm đó, SSH client → server từng kết
+nối được. Snapshot này không kết nối VM để xác minh lại; tại thời điểm snapshot,
+repo chưa có test hoặc bằng chứng kiểm thử SCP/SFTP.
 
 ## Trạng thái Git và inventory
 

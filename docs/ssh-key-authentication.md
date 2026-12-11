@@ -158,6 +158,10 @@ commands run as the target login user and write to that user's home directory.
 The operation may append a duplicate public-key line if repeated; it does not
 overwrite the `authorized_keys` file.
 
+`ssh-copy-id` is for the regular Admin shell account. Do not use it for the
+SFTP-only account after the chroot/`ForceCommand internal-sftp` is active; the
+account intentionally has no remote shell command channel.
+
 ## 6. Check `.ssh` and `authorized_keys` permissions
 
 On the Server, log in as the account that should accept the key. Inspect the
@@ -217,6 +221,68 @@ echo "$?"
 Run the test again in a second Client terminal. Keep an existing working
 session and the UTM Server console available before considering any later
 authentication hardening.
+
+## 8. Install a separate key for the SFTP-only account
+
+The control plane uses a distinct private key for the SFTP role. On the
+operator Client, generate a separate Ed25519 key if one does not already exist:
+
+```bash
+SFTP_KEY="$HOME/.ssh/securetransfer_sftp_ed25519"
+if test -e "$SFTP_KEY" || test -e "$SFTP_KEY.pub"; then
+  echo "Key path already exists; choose another filename."
+else
+  ssh-keygen -t ed25519 -a 64 -C "securetransfer-sftp" -f "$SFTP_KEY"
+fi
+```
+
+Only display/copy the `.pub` file contents. Never copy the private key to the
+Server. After provisioning the SFTP account, use the Server console or an
+authorized Admin account to install that public line into the account's
+`authorized_keys`:
+
+```bash
+SFTP_USER='<configured-sftp-username>'
+SFTP_GROUP="$(id -gn "$SFTP_USER")"
+if sudo test -L "/home/$SFTP_USER/.ssh" || \
+   sudo test -L "/home/$SFTP_USER/.ssh/authorized_keys"; then
+  echo "Refusing to edit a symlinked SSH key path."
+  exit 1
+fi
+sudo install -d -o "$SFTP_USER" -g "$SFTP_GROUP" -m 700 \
+  "/home/$SFTP_USER/.ssh"
+if ! sudo test -e "/home/$SFTP_USER/.ssh/authorized_keys"; then
+  sudo install -o "$SFTP_USER" -g "$SFTP_GROUP" -m 600 /dev/null \
+    "/home/$SFTP_USER/.ssh/authorized_keys"
+fi
+sudoedit "/home/$SFTP_USER/.ssh/authorized_keys"
+```
+
+Append the **public** key line without deleting existing entries; check for a
+duplicate before saving. This does not change SSH configuration. Confirm owner
+and mode:
+
+```bash
+sudo stat -c '%a %U:%G %n' \
+  "/home/$SFTP_USER/.ssh" \
+  "/home/$SFTP_USER/.ssh/authorized_keys"
+```
+
+On the Client, verify the SFTP-only login with the dedicated identity:
+
+```bash
+sftp -i "$SFTP_KEY" -P "$SSH_PORT" \
+  -o IdentitiesOnly=yes \
+  -o PreferredAuthentications=publickey \
+  -o PasswordAuthentication=no \
+  "$SFTP_USER@$SERVER_IP"
+```
+
+The session should expose SFTP commands (`pwd`, `ls`, `exit`) and remain inside
+the configured jail. It must not provide a shell. Configure the local
+operator workstation's `.env` with
+`SECURETRANSFER_SFTP_SSH_KEY=~/.ssh/securetransfer_sftp_ed25519`; the private
+key remains on that workstation and is never placed in the repository or VM.
 
 ## How SSH keys work
 

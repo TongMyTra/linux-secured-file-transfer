@@ -9,39 +9,73 @@ security policy inspection and SQLite audit events.
 
 ## Quick start (local control plane)
 
+Install dependencies and generate local-only environment templates:
+
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-# edit .env: key path and the verified known_hosts path are required
-PYTHONPATH=source-code uvicorn backend.main:app --reload --port 8000
+./scripts/install-control-plane.sh
 ```
 
-Build the UI with Node 20+:
+Edit `.env` before starting the API:
+
+- Set the observed Ubuntu Server address, SSH account, port, private-key path,
+  separate Admin/SFTP private-key paths, and verified `known_hosts` file. The
+  SFTP public key must be installed on the chroot account before its role can
+  connect.
+- Set distinct random Admin and SFTP API tokens (at least 32 characters each).
+- Configure the dedicated SFTP account and exact browser origin.
+- Do not paste private keys or API tokens into source files or `VITE_*` variables.
+
+Edit `source-code/frontend/.env.local` with the actual local API URL and
+loopback bind values. Then use two terminals:
 
 ```bash
-cd source-code/frontend
-cp .env.example .env.local
-# edit .env.local with the actual FastAPI URL and frontend bind values
-npm install
-npm run build
+./scripts/start-backend.sh
+```
+
+```bash
+./scripts/start-frontend.sh
 ```
 
 For a real Ubuntu Server, follow [docs/installation-guide.md](docs/installation-guide.md),
 then [docs/ssh-hardening.md](docs/ssh-hardening.md). Provision users with
-`sudo ./scripts/server/provision-users.sh tongmytra-server employee`.
+`sudo ./scripts/server/provision-users.sh <admin-user> <sftp-user>`. Read the
+script's backup/rollback messages and verify key login from a new Client
+session before changing firewall or SSH policy.
+
+The application reads live server state over verified SSH. If host-key
+verification or the network connection fails, it reports offline/error; it
+does not substitute demo metrics. The SSH terminal intentionally supports an
+allow-list of read-only commands rather than arbitrary shell access.
+
+## Security operations
+
+- Host key verification is mandatory for Paramiko and OpenSSH SCP.
+- Admin and SFTP roles use separate Linux accounts and separate configured SSH
+  identities; the SFTP account has no remote shell channel.
+- Admin and SFTP API tokens are distinct; SFTP tokens can only access the
+  SFTP file-manager APIs and their transfer progress.
+- File transfers reject unsafe paths and symlink components, refuse overwrite,
+  use temporary files for commit, enforce a configured size limit, and compare
+  SHA-256 values.
+- SSH hardening, SFTP chroot, UFW and Fail2ban scripts target Ubuntu and include
+  backups/validation. Review each script and keep UTM console recovery
+  available; firewall/hardening scripts require explicit operator action.
+- Backend should run as a normal, non-root user on loopback behind an approved
+  deployment boundary. The included dev server is not a production deployment.
 
 ## Verification
 
 ```bash
-pytest -q
+PYTHONPATH=source-code .venv/bin/python -m pytest -q
+cd source-code/frontend && npm run build
 ```
 
-Tests that do not need a VM validate API/auth/path safety. SSH/SCP/SFTP
-integration tests require explicit lab variables and must not be reported PASS
-until they have run against the Ubuntu target. The five-minute script is in
-[demo/demo-guide.md](demo/demo-guide.md).
+The GitHub Actions workflow is configured to run the unit/API tests and
+frontend production build. Real SSH/SCP/SFTP
+integration tests are opt-in: configure `.env`, verify `known_hosts`, and set
+`SECURETRANSFER_INTEGRATION=1` only when the Ubuntu lab is reachable. A skipped
+integration test is not a pass. See [docs/test-report.md](docs/test-report.md)
+and the five-minute script in [demo/demo-guide.md](demo/demo-guide.md).
 
 Never commit `.env`, private keys, passwords or host secrets. Do not push to
 `main`; implementation belongs on `develop`.

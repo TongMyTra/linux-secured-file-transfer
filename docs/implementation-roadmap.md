@@ -1,5 +1,11 @@
 # Lộ trình triển khai đề xuất
 
+> **Cập nhật:** repository đã có SecureTransfer React/FastAPI implementation,
+> scripts, CI và tests; bảng dưới đây là lộ trình ban đầu. Phần chưa hoàn thành
+> quan trọng nhất là chạy integration suite và nghiệm thu UFW/Fail2ban/SSH
+> chroot trên Ubuntu UTM thật. Xem [missing-features.md](missing-features.md)
+> và [test-report.md](test-report.md) để biết trạng thái mới nhất.
+
 Lộ trình này căn cứ vào trạng thái repository tại thời điểm audit: hiện chỉ có
 hướng dẫn cài SSH ban đầu, chưa có mã chức năng hoặc test. Không coi một giai
 đoạn là hoàn tất nếu chưa có kết quả tái lập được trên lab UTM.

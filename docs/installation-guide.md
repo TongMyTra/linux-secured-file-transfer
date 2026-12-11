@@ -134,24 +134,73 @@ to the UTM UI. Recheck IPs after restart because DHCP addresses may change.
   available.
 - The lab hardening procedure and effective-policy verification are documented
   in [ssh-hardening.md](ssh-hardening.md).
+- The SFTP-only account and chroot are provisioned with
+  `sudo ./scripts/server/provision-users.sh <existing-admin-user> <sftp-user>`.
+  This script requires the repository to be present on the Ubuntu Server. It
+  backs up `/etc/ssh`, validates the effective `Match User` policy and reloads
+  SSH; keep the UTM console available and verify a new SFTP-only login.
+- Configure Fail2ban on the Server with
+  `sudo ./scripts/security/configure-fail2ban.sh`. The script backs up its jail
+  file, validates it, enables the service, and verifies the `sshd` jail.
+- Configure UFW only after identifying the actual Client CIDR. Run
+  `sudo ./scripts/security/configure-ufw.sh <trusted-client-CIDR>` on the
+  Server and type the exact confirmation shown. When run over SSH, the current
+  Client address must be inside that CIDR. The script does not change the SSH
+  port or default firewall policy. It refuses to proceed if an existing SSH
+  allow rule is broader or for a different source CIDR; review/remove such
+  rules manually only after confirming recovery access. It also refuses an
+  `allow incoming` default, which must be reviewed manually. Review existing
+  services first; enabling a
+  firewall may affect other inbound connections. Keep the current SSH session
+  open and verify a new Client session before closing it. The script saves
+  `/etc/ufw` under `/var/backups/securetransfer-ufw-*`.
 - Never commit private keys or passwords.
 
 ## SecureTransfer control plane
 
-On the operator workstation, create `.env` from `.env.example`. Set
-`SECURETRANSFER_SSH_HOST`, `SECURETRANSFER_SSH_PORT`, `SECURETRANSFER_SSH_USER`,
-`SECURETRANSFER_SSH_KEY` and `SECURETRANSFER_SSH_KNOWN_HOSTS` using values
-observed in the lab. `known_hosts` is mandatory: the API refuses a connection
-when the host key cannot be verified. Run FastAPI as a normal user, never root:
+On the operator workstation, run `./scripts/install-control-plane.sh` to
+install dependencies and create environment templates. Then edit `.env`:
+
+- Set `SECURETRANSFER_SSH_HOST`, `SECURETRANSFER_SSH_PORT`,
+  `SECURETRANSFER_SSH_USER`, `SECURETRANSFER_SFTP_USER`,
+  `SECURETRANSFER_SSH_KEY`, `SECURETRANSFER_SFTP_SSH_KEY` and
+  `SECURETRANSFER_SSH_KNOWN_HOSTS` from observed lab values. Use separate
+  private keys for Admin and SFTP roles, and install only each public key into
+  its corresponding Server account. See
+  [ssh-key-authentication.md](ssh-key-authentication.md).
+- Generate distinct random Admin and SFTP API tokens locally, each at least
+  32 characters. Never commit them or place them in a frontend build variable.
+- Set exact browser `SECURETRANSFER_CORS_ORIGINS` only if accessing the API
+  cross-origin; the included Vite proxy uses a same-origin `/api` path.
+
+In `source-code/frontend/.env.local`, configure `VITE_API_TARGET`,
+`VITE_DEV_HOST` and `VITE_DEV_PORT`. For local development, use a backend URL
+of `http://127.0.0.1:8000` and loopback frontend binding. To generate a token,
+run the following locally once for each role and copy the output directly to
+the corresponding `.env` field (do not share it in chat or commit it):
 
 ```bash
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-PYTHONPATH=source-code uvicorn backend.main:app --host 127.0.0.1 --port 8000
+python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 ```
 
-The production deployment should put a reverse proxy and authentication in
-front of the API; the demo token is an environment variable, not a committed
-secret. The React build is served separately with `npm run dev` or a static
-server. If the SSH endpoint is unavailable, the UI reports the unavailable
-state; it does not fabricate telemetry or security PASS results.
+`known_hosts` is mandatory: the API refuses a connection when the host key
+cannot be verified. Run both services as a normal user, never root, in
+separate terminals:
+
+```bash
+./scripts/start-backend.sh
+```
+
+```bash
+./scripts/start-frontend.sh
+```
+
+The default bind is loopback. Do not expose the development API/frontend to a
+network without an approved TLS/authentication boundary. If the SSH endpoint
+is unavailable, the UI reports the unavailable state; it does not fabricate
+telemetry or security PASS results.
+
+Unit/API tests and the frontend build run in CI. Real SSH/SCP/SFTP integration
+tests are opt-in and must be run only against a lab server whose host key was
+verified. See [test-report.md](test-report.md) for what has and has not been
+verified.
